@@ -1,48 +1,61 @@
-# DriveNext — Agentic Recommendation Engine
+# DriveNext
 
-A privacy-conscious product recommendation prototype that combines a deterministic recommender with an LLM-ready agent layer. It is inspired by [Microsoft RecAI](https://github.com/microsoft/recai)'s recommender-agent pattern: the agent plans and explains, while catalog retrieval remains a bounded tool.
+[![tests](https://github.com/souviknathnayak/drive-next-recommendation-engine/actions/workflows/tests.yml/badge.svg)](https://github.com/souviknathnayak/drive-next-recommendation-engine/actions/workflows/tests.yml)
 
-## What it does
+A small, explainable product recommender. It shows why each item was picked, asks a question when a shopper's intent seems to change, and checks on every request that protected attributes don't affect the ranking.
 
-- **Active learning:** detects preference/intent drift and asks a single high-information question or safely explores a new category.
-- **Grounded recommendations:** ranks only products in the supplied catalog; explanations cite observed behaviour and preference signals.
-- **Fairness controls:** protected attributes are excluded from ranking. An offline group parity audit detects disparate recommendation outcomes across gender and demographic cohorts.
-- **Safety/evaluation:** catalog grounding checks, prompt-injection resistance, adversarial test cases, and a review gate for failures.
-- **Operational monitoring:** per-request latency, estimated tokens, grounding/hallucination signals, recommendation diversity and fairness snapshots.
-- **EU AI Act readiness:** a practical checklist for a conditional high-risk assessment. A retail recommender is not automatically an Annex III high-risk system; do not represent this prototype as legal conformity or CE-marked.
+Python standard library only: no packages, API keys or external calls.
 
-## Run
+![DriveNext demo](docs/screenshot.png)
 
-Requires Python 3.9+ and no third-party packages:
+## Run it
 
-```powershell
-py -m app.server
+Requires Python 3.10+.
+
+```bash
+python -m app.server                             # open http://localhost:8080
+python -m unittest discover -s tests -t . -v     # run the tests
 ```
 
-Open `http://localhost:8080`. The dashboard runs a demo shopper through the engine and displays the resulting evidence, monitor events, and governance status.
+## How it works
 
-Run the test/evaluation suite:
-
-```powershell
-py -m unittest discover -s tests -v
+```mermaid
+flowchart LR
+    A[Preferences and browsing] --> B[Remove protected fields]
+    B --> C[Score in-stock items]
+    C --> D[Grounding and counterfactual checks]
+    D --> E[Results with evidence]
+    A --> F{Intent changed?}
+    F -- yes --> G[Ask one question]
 ```
+
+| Decision | Why |
+|---|---|
+| Rule-based scoring | Every score can be traced to an input. The trade-off is that it doesn't learn from outcomes. |
+| Stated preferences weigh 30, browsing 10 | What a shopper says is a stronger signal than what they clicked. The weights are hand-set, not tuned. |
+| Counterfactual check on each request | Re-ranks with each protected field changed and flags any difference, so a future ranker that uses one is caught. |
+| Ask when intent shifts | One question is safer than silently overwriting a shopper's profile. |
 
 ## API
 
-`POST /api/recommend`
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/recommend` | Rank a catalog for a shopper |
+| `POST /api/fairness-audit` | Compare recommendation rates between groups, offline |
+| `GET /api/status` | Request count, latency and guardrail failures |
 
-```json
-{
-  "profile": {"user_id": "u-14", "preferences": ["trail", "sustainable"], "behaviour": [{"category": "outdoor", "event": "view"}]},
-  "session_events": [{"category": "travel", "event": "search"}],
-  "catalog": [{"id": "p1", "name": "Trail Pack", "category": "outdoor", "tags": ["trail", "sustainable"], "price": 79, "in_stock": true}]
-}
+```bash
+curl -X POST localhost:8080/api/recommend \
+  -d '{"profile": {"preferences": ["trail"]}, "session_events": [{"category": "travel"}]}'
 ```
 
-The response includes `recommendations`, an optional `active_learning`, an `explanation`, `guardrails`, and a `trace_id`. Demographic fields may be provided only to the audit endpoint and are not accepted by the ranking model.
+## Limitations
 
-## EU AI Act readiness scope
+- The catalog is a five-item demo, and there is no offline relevance evaluation yet.
+- There is no LLM. The recommender-agent pattern is inspired by [Microsoft RecAI](https://github.com/microsoft/recai), but the agent layer is not built.
+- The counterfactual check covers direct use of protected fields, not proxies such as location.
+- Metrics are held in memory and reset on restart.
 
-The `conformity` response maps the engine's evidence to high-risk obligations if the deployment falls under Annex I/III (for example, a consequential eligibility, employment, education, credit, or essential-service decision). It covers risk management (Art. 9), data governance/bias examination (Art. 10), technical documentation (Art. 11), event logging (Art. 12), transparency/instructions (Art. 13), human oversight (Art. 14), accuracy/robustness/cybersecurity (Art. 15), quality management (Art. 17), and post-market monitoring (Art. 72). Legal classification and formal conformity assessment remain provider responsibilities.
+**Next:** evaluate against a public dataset (precision@k, NDCG), then add an LLM layer that may only choose from ranked results.
 
-See `docs/GOVERNANCE.md` for deployment controls and `docs/EVALUATION.md` for test acceptance thresholds.
+More: [evaluation](docs/EVALUATION.md) · [governance](docs/GOVERNANCE.md)

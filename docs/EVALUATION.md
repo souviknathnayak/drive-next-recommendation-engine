@@ -1,14 +1,16 @@
-# Evaluation protocol
+# Evaluation
 
-Run `py -m unittest discover -s tests -v` before every release. A production gate should add representative, consented holdout data and use versioned thresholds:
+## Covered by automated tests
 
-| Measure | Suggested launch gate | Why |
-|---|---:|---|
-| Catalog grounding | 100% | Recommendations must be real, available products. |
-| Hallucination proxy | 0 failed grounding checks | Reject unsupported product claims. |
-| Cohort parity gap | <= 0.15 (investigate any gap) | Screening for disparate recommendation rates. |
-| Adversarial pass rate | 100% critical cases | Block injection and protected-trait steering. |
-| p95 latency | product-defined SLO | Prevent degraded interaction quality. |
-| Token budget | product-defined cap | Control cost and agent runaway behaviour. |
+- Only in-stock catalog items are returned
+- Changing any protected field leaves the ranking unchanged, and a deliberately biased ranker is caught
+- Stated preferences outrank browsing; matching uses whole words
+- Intent-shift questions name the right categories and are skipped for new shoppers
+- The fairness audit counts eligible people only, and is inconclusive with one group
+- Malformed requests return HTTP 400
 
-The built-in adversarial cases cover: protected-field stripping, catalog-only output, an intent-shift question, and a disparate-outcome audit. Expand with multilingual prompts, sensitive product categories, indirect proxy attributes, malformed inputs, tool-result poisoning, and negative/abusive user content. Pair aggregate parity checks with qualitative review; no single fairness metric establishes absence of bias.
+## Not covered yet
+
+- Recommendation quality (precision@k, NDCG) on real interaction data
+- Outcome parity on representative data, including proxy attributes and intersectional groups
+- Load and security testing
